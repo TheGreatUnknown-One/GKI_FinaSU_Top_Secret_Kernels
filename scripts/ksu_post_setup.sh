@@ -46,7 +46,7 @@ apply_finasu() {
   local kbuild="$KSU_DIR/kernel/Kbuild"
   if [ -f "$kbuild" ]; then
     local pat=$(echo "${PATTERNS[finasu_branch]}" | base64 -d)
-    sed -i "s/${pat}/@$TheGreatUnknown-One/" "$kbuild"
+    sed -i "s/${pat}/@TheGreatUnknown-One/" "$kbuild"
     git -C "$KSU_DIR" update-index --skip-worktree kernel/Kbuild
   fi
 }
