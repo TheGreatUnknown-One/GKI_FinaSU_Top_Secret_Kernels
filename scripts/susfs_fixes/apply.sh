@@ -1103,34 +1103,7 @@ if [[ "$ANDROID_VERSION" == "android16" && "$KERNEL_VERSION" == "6.12" ]]; then
   fi
 fi
 
-# FinaSU path_hide FUSE dirent 兼容
-
-# FinaSU d98db124（2026-12-24）新增 feature/path_hide.c，在
-# CONFIG_KSU_SUSFS_SUS_PATH 下引用 susfs_is_fuse_dirent_sus_path()；上游
-# susfs4ksu 目前没有提供该符号，vmlinux 链接会报 undefined symbol。
-# 这里按「无 inode 可查时不隐藏」补齐实现，保持既有行为；
-# 上游补齐该符号后（fs/susfs.c 中已存在）本段自动跳过。
-FINASU_PATH_HIDE="$KERNEL_ROOT/KernelSU/kernel/feature/path_hide.c"
-if [ -f "$FINASU_PATH_HIDE" ] \
-  && grep -q 'susfs_is_fuse_dirent_sus_path' "$FINASU_PATH_HIDE" \
-  && [ -f fs/susfs.c ] \
-  && ! grep -q 'susfs_is_fuse_dirent_sus_path' fs/susfs.c; then
-  cat >> fs/susfs.c <<'EOF_SUSFS_FUSE_DIRENT'
-
-/* FinaSU feature/path_hide.c 引用的接口，上游 susfs4ksu 暂未提供。
- * ilookup() 失败（FUSE 无 inode 缓存）时按不隐藏处理。 */
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-bool susfs_is_fuse_dirent_sus_path(struct super_block *sb, u64 ino);
-bool susfs_is_fuse_dirent_sus_path(struct super_block *sb, u64 ino)
-{
-	(void)sb;
-	(void)ino;
-	return false;
-}
-#endif
-EOF_SUSFS_FUSE_DIRENT
-  echo "已为 FinaSU path_hide.c 补齐 susfs_is_fuse_dirent_sus_path 兼容实现"
-
+# ==================== FinaSU path_hide FUSE dirent 兼容 ====================
 # FinaSU d98db124（2026-12-24）的 feature/path_hide.c 在
 # CONFIG_KSU_SUSFS_SUS_PATH 下声明并调用 susfs_is_fuse_dirent_sus_path()，
 # 但 FinaSU 自身没有提供实现、上游 susfs4ksu 也没有该符号，vmlinux 链接报
@@ -1166,7 +1139,6 @@ if text.count(old) != 1:
 open(path, "w", encoding="utf-8", errors="surrogateescape").write(text.replace(old, new, 1))
 EOF_FUSE_DIRENT
   echo "已为 FinaSU path_hide.c 补齐 susfs_is_fuse_dirent_sus_path 本地实现（static）"
-
 fi
 
 # ==================== FinaSU path_hide openat2 兼容 ====================
@@ -1200,7 +1172,7 @@ EOF_PH_CACHED
 fi
 
 # 守护：主补丁若再次因上下文漂移漏掉 susfs_def.h，在这里给出可读错误，
-# 而不是等到编译 fs/proc/tsk_mmu.c 时才报一串 SUSFS_IS_INODE_* 隐式声明
+# 而不是等到编译 fs/proc/task_mmu.c 时才报一串 SUSFS_IS_INODE_* 隐式声明
 for SUSFS_SRC in fs/proc/task_mmu.c fs/namespace.c; do
   [[ -f "$SUSFS_SRC" ]] || continue
   if grep -qE 'SUSFS_IS_INODE_|CL_COPY_MNT_NS' "$SUSFS_SRC" \
